@@ -17,9 +17,23 @@ from cryptography.hazmat.backends import openssl
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers import algorithms
 
+try:
+    from cryptography.hazmat.decrepit.ciphers import algorithms as decrepit_algos
+except ImportError:  # cryptography < 43 has no decrepit module
+    decrepit_algos = None
+
 from .types import FlagEnum
 from .decorators import classproperty
 from ._curves import BrainpoolP256R1, BrainpoolP384R1, BrainpoolP512R1, X25519, Ed25519
+
+# cryptography deprecated the legacy location of the TripleDES cipher class
+# and will remove it in 48.0.0; prefer the decrepit location when available
+# and fall back to the legacy location on older cryptography versions.
+_triple_des = (
+    decrepit_algos.TripleDES
+    if decrepit_algos is not None and hasattr(decrepit_algos, "TripleDES")
+    else algorithms.TripleDES
+)
 
 __all__ = [
     'Backend',
@@ -189,7 +203,7 @@ class SymmetricKeyAlgorithm(IntEnum):
     @property
     def cipher(self):
         bs = {SymmetricKeyAlgorithm.IDEA: algorithms.IDEA,
-              SymmetricKeyAlgorithm.TripleDES: algorithms.TripleDES,
+              SymmetricKeyAlgorithm.TripleDES: _triple_des,
               SymmetricKeyAlgorithm.CAST5: algorithms.CAST5,
               SymmetricKeyAlgorithm.Blowfish: algorithms.Blowfish,
               SymmetricKeyAlgorithm.AES128: algorithms.AES,
